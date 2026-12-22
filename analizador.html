@@ -1,98 +1,55 @@
-<!DOCTYPE html>
-<html lang="es">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Analizador navideño</title>
-</head>
-
-<body>
-
-    <h1>🎄 Analizador de melodías</h1>
-
-    <p>Reproduce la melodía navideña cerca del micrófono.</p>
-
-    <button id="iniciar">🎤 Empezar a escuchar</button>
-    <button id="detener" disabled>Detener</button>
-    <h2>🎤 Nivel de sonido recibido</h2>
-
-    <p id="nivel">Nivel: 0%</p>
-
-    <progress id="barraSonido" value="0" max="100"></progress>
-    <h2>Notas detectadas</h2>
-    <p id="notas">Todavía no hay notas.</p>
-
-    <h2>Datos para guardar</h2>
-    <textarea id="resultado" rows="12" cols="40" readonly></textarea>
-
-    <script src="audio.js"></script>
-
-    <script>
-        const detector = new DetectorMusical();
-        setInterval(() => {
-            if (!detector.analizador) return;
-
-            if (!detector.contexto ||
-                detector.contexto.state !== "running") {
-                return;
-            }
-
-            const datos = new Float32Array(
-                detector.analizador.fftSize
-            );
-
-            detector.analizador.getFloatTimeDomainData(datos);
-
-            let suma = 0;
-
-            for (let i = 0; i < datos.length; i++) {
-                suma += datos[i] * datos[i];
-            }
-
-            const rms = Math.sqrt(suma / datos.length);
-
-            const nivel = Math.min(100, Math.round(rms * 500));
-
-            document.getElementById("nivel").textContent =
-                "Nivel: " + nivel + "%";
-
-            document.getElementById("barraSonido").value = nivel;
-
-        }, 100);
-        const iniciar = document.getElementById("iniciar");
-        const detener = document.getElementById("detener");
-        const notas = document.getElementById("notas");
-        const resultado = document.getElementById("resultado");
-
-        iniciar.onclick = async () => {
-            try {
-                iniciar.disabled = true;
-
-                await detector.iniciar(secuencia => {
-                    notas.textContent = secuencia.join(" - ");
-
-                    resultado.value = JSON.stringify({
-                        nombre: "Melodía navideña",
-                        notas: secuencia
-                    }, null, 4);
-                });
-
-                detener.disabled = false;
-
-            } catch (error) {
-                alert("No se pudo activar el micrófono.");
-                iniciar.disabled = false;
-            }
-        };
-
-        detener.onclick = async () => {
-            await detector.detener();
-            iniciar.disabled = false;
-            detener.disabled = true;
-        };
-    </script>
-
-</body>
-
-</html>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registrar melodía navideña</title><link rel="stylesheet" href="estilos.css"></head><body>
+<main><h1>🎄 Registrar melodía</h1><p>Acerca la tarjeta al móvil. Empieza la reproducción al pulsar grabar; capturaremos 10 segundos del sonido.</p>
+<div class="acciones"><button id="start">🎤 Grabar 10 segundos</button><button id="stop" disabled>Detener</button></div>
+<p id="status" role="status" aria-live="polite">Preparado.</p><progress id="progress" max="10" value="0"></progress>
+<p id="level">Señal recibida: 0 %</p><button id="download" disabled>⬇️ Descargar huella.json</button>
+<p class="aviso">El archivo JSON contiene características del sonido, no la grabación de audio. No grabes mientras hablas.</p>
+<a href="index.html">Ir a la página de la sorpresa</a></main>
+<script src="huella.js"></script><script>
+const $=id=>document.getElementById(id);
+const engine=new HuellaAudio();let frames=[],running=false,ended=false,elapsed=0,blobURL=null;
+function status(s){$('status').textContent=s;}
+async function finish(cancel=false){
+ if(!running)return;
+ running=false; $('start').disabled=false;$('stop').disabled=true;
+ await engine.detener();
+ if(cancel){status('Grabación cancelada.');return;}
+ const active=frames.filter(Boolean).length;
+ if(active<Math.round(frames.length*0.72) || frames.length<50) {
+   status('Hay poco sonido útil. Acerca la tarjeta y repite la grabación.');return;
+ }
+ // No se permite una huella sin variaciones temporales.
+ const ms=new Array(20).fill(0);
+ for(const f of frames) if(f) f.forEach((x,i)=>ms[i]+=x/active);
+ let variation=0;
+ for(const f of frames) if(f) for(let i=0;i<20;i++)variation+=(f[i]-ms[i])**2;
+ variation/=active*20;
+ if(variation<0.005){status('El sonido tiene muy poca variación. Repite con una melodía completa.');return;}
+ const obj={version:1,stepMs:STEP_MS,fecha:new Date().toISOString(),frames};
+ const blob=new Blob([JSON.stringify(obj)],{type:'application/json'});
+ if(blobURL)URL.revokeObjectURL(blobURL);
+ blobURL=URL.createObjectURL(blob);
+ $('download').disabled=false; $('download').onclick=()=>{
+   const a=document.createElement('a');a.href=blobURL;a.download='huella.json';document.body.appendChild(a);a.click();a.remove();
+ };
+ status('✅ Huella generada. Descárgala y súbela a GitHub como huella.json.');
+}
+$('start').addEventListener('click',async()=>{
+ if(running)return;frames=[];elapsed=0;running=true;ended=false;
+ $('start').disabled=true;$('stop').disabled=false;$('download').disabled=true;
+ $('progress').value=0;status('Solicitando micrófono...');
+ try {
+   await engine.iniciar((frame,rms)=>{
+     if(!running || ended)return;
+     frames.push(frame);elapsed+=STEP_MS;
+     $('progress').value=Math.min(10,elapsed/1000);
+     $('level').textContent='Señal recibida: '+Math.min(100,Math.round(rms*500))+' %';
+     status('Grabando: '+Math.min(10,elapsed/1000).toFixed(1)+' / 10 s');
+     if(elapsed>=10000){ended=true;void finish();}
+   });
+ }catch(e){running=false;$('start').disabled=false;$('stop').disabled=true;status('Error de micrófono: '+e.message);}
+});
+$('stop').addEventListener('click',()=>void finish(true));
+</script></body></html>

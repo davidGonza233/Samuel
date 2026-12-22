@@ -1,0 +1,18 @@
+PROYECTO NAVIDAD MUSICAL - PROTOTIPO
+
+Archivos que debes SUBIR a la raiz de GitHub:
+index.html, analizador.html, huella.js, estilos.css
+(NO subas un archivo audio.js antiguo ni un melodia.json antiguo como referencia de esta version, porque no se usan.)
+
+1. En GitHub entra a tu repositorio navidad-musical. Sube esos cuatro archivos y confirma los cambios en la rama que publica Pages.
+2. En Settings > Pages usa Deploy from a branch, main y / (root).
+3. Abre https://TUUSUARIO.github.io/navidad-musical/analizador.html
+4. Pulsa Grabar 10 segundos y reproduce la tarjeta al lado del microfono. Evita hablar y ruido. Descarga huella.json.
+5. Sube el huella.json generado a la RAIZ del repositorio de GitHub (nunca se guarda en GitHub automaticamente).
+6. Sube un video MP4 REAL que se llame navidad.mp4 a la raiz; elimina tu archivo de video vacio.
+7. Abre https://TUUSUARIO.github.io/navidad-musical/ y pulsa Comenzar a escuchar. Reproduce la MISMA tarjeta.
+8. Si no ves cambios en el movil, abre la pagina con ?v=4 al final y comprueba la ultima publicacion en GitHub Actions.
+
+IMPORTANTE: Sistema experimental de huella espectral, no Shazam. Compara una sucesion de perfiles espectrales. El valor de similitud NO es una probabilidad real. Es importante ensayar varios casos positivos y negativos antes de confiar en la sorpresa. Un sonido muy parecido puede generar falsos positivos. El video puede requerir un toque para reproducirlo en movil.
+
+No se sube audio ni se conecta con APIs externas. El navegador necesita HTTPS y permiso de microfono.
