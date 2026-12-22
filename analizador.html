@@ -1,10 +1,12 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Analizador navideño</title>
 </head>
+
 <body>
 
     <h1>🎄 Analizador de melodías</h1>
@@ -13,7 +15,11 @@
 
     <button id="iniciar">🎤 Empezar a escuchar</button>
     <button id="detener" disabled>Detener</button>
+    <h2>🎤 Nivel de sonido recibido</h2>
 
+    <p id="nivel">Nivel: 0%</p>
+
+    <progress id="barraSonido" value="0" max="100"></progress>
     <h2>Notas detectadas</h2>
     <p id="notas">Todavía no hay notas.</p>
 
@@ -24,7 +30,36 @@
 
     <script>
         const detector = new DetectorMusical();
+        setInterval(() => {
+            if (!detector.analizador) return;
 
+            if (!detector.contexto ||
+                detector.contexto.state !== "running") {
+                return;
+            }
+
+            const datos = new Float32Array(
+                detector.analizador.fftSize
+            );
+
+            detector.analizador.getFloatTimeDomainData(datos);
+
+            let suma = 0;
+
+            for (let i = 0; i < datos.length; i++) {
+                suma += datos[i] * datos[i];
+            }
+
+            const rms = Math.sqrt(suma / datos.length);
+
+            const nivel = Math.min(100, Math.round(rms * 500));
+
+            document.getElementById("nivel").textContent =
+                "Nivel: " + nivel + "%";
+
+            document.getElementById("barraSonido").value = nivel;
+
+        }, 100);
         const iniciar = document.getElementById("iniciar");
         const detener = document.getElementById("detener");
         const notas = document.getElementById("notas");
@@ -59,4 +94,5 @@
     </script>
 
 </body>
+
 </html>
