@@ -55,7 +55,7 @@ class DetectorMusical {
         }, 100);
     }
 
-   detectarNota() {
+  detectarNota() {
     const analizador = this.analizador;
 
     const datos = new Float32Array(
@@ -64,36 +64,49 @@ class DetectorMusical {
 
     analizador.getFloatFrequencyData(datos);
 
-    const frecuenciaMuestreo = this.contexto.sampleRate;
+    const sampleRate = this.contexto.sampleRate;
 
-    let mayorIntensidad = -Infinity;
-    let indiceMayor = -1;
+    let maximo = -Infinity;
+    let indice = -1;
 
     for (let i = 1; i < datos.length; i++) {
         const frecuencia =
-            i * frecuenciaMuestreo / analizador.fftSize;
+            i * sampleRate / analizador.fftSize;
 
-        if (frecuencia < 150 || frecuencia > 3000) {
+        if (frecuencia < 80 || frecuencia > 6000) {
             continue;
         }
 
-        if (datos[i] > mayorIntensidad) {
-            mayorIntensidad = datos[i];
-            indiceMayor = i;
+        if (datos[i] > maximo) {
+            maximo = datos[i];
+            indice = i;
         }
     }
 
-    // Ignorar señales demasiado débiles
-    if (indiceMayor === -1 || mayorIntensidad < -80) {
+    const diagnostico = document.getElementById("diagnostico");
+
+    if (indice === -1 || maximo < -100) {
+        if (diagnostico) {
+            diagnostico.textContent =
+                "No se encuentra una frecuencia suficientemente intensa";
+        }
+
         return null;
     }
 
     const frecuencia =
-        indiceMayor * frecuenciaMuestreo / analizador.fftSize;
+        indice * sampleRate / analizador.fftSize;
 
     const nota = Math.round(
         69 + 12 * Math.log2(frecuencia / 440)
     );
+
+    if (diagnostico) {
+        diagnostico.textContent =
+            "Frecuencia: " + frecuencia.toFixed(1) +
+            " Hz | Nota MIDI: " + nota +
+            " | Intensidad: " + maximo.toFixed(1) + " dB";
+    }
 
     return nota;
 }
