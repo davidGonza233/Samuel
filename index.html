@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>La melodía secreta de Navidad</title>
+</head>
+<body>
+
+    <h1>🎄 La melodía secreta 🎄</h1>
+
+    <p>Reproduce la melodía correcta para descubrir la sorpresa.</p>
+
+    <button id="escuchar">🎤 Activar micrófono</button>
+
+    <p id="estado">Esperando...</p>
+
+    <video id="video" width="400" controls playsinline
+           style="display:none; max-width:100%">
+        <source src="navidad.mp4" type="video/mp4">
+    </video>
+
+    <script src="audio.js"></script>
+
+    <script>
+        const detector = new DetectorMusical();
+        const estado = document.getElementById("estado");
+        const boton = document.getElementById("escuchar");
+        const video = document.getElementById("video");
+
+        let objetivo = [];
+        let desbloqueado = false;
+
+        boton.onclick = async () => {
+            try {
+                const respuesta = await fetch("melodia.json");
+
+                if (!respuesta.ok) {
+                    throw new Error("No se encontró melodia.json");
+                }
+
+                const datos = await respuesta.json();
+                objetivo = datos.notas;
+
+                if (!Array.isArray(objetivo) || objetivo.length < 5) {
+                    throw new Error("La melodía debe tener al menos 5 notas");
+                }
+
+                boton.disabled = true;
+                estado.textContent = "🎵 Escuchando...";
+
+                await detector.iniciar(async secuencia => {
+                    if (desbloqueado) return;
+
+                    const cantidad = objetivo.length;
+                    const ultimas = secuencia.slice(-cantidad);
+
+                    if (ultimas.length !== cantidad) return;
+
+                    const coincidencias = ultimas.filter(
+                        (nota, i) => nota === objetivo[i]
+                    ).length;
+
+                    const porcentaje = coincidencias / cantidad;
+
+                    if (porcentaje >= 0.85) {
+                        desbloqueado = true;
+
+                        estado.textContent = "🎅 ¡Melodía reconocida!";
+
+                        await detector.detener();
+
+                        video.style.display = "block";
+
+                        try {
+                            await video.play();
+                        } catch {
+                            estado.textContent =
+                                "🎅 ¡Sorpresa desbloqueada! Pulsa reproducir.";
+                        }
+                    }
+                });
+
+            } catch (error) {
+                estado.textContent = "Error: " + error.message;
+                boton.disabled = false;
+            }
+        };
+    </script>
+
+</body>
+</html>

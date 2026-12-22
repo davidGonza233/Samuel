@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Analizador navideño</title>
+</head>
+<body>
+
+    <h1>🎄 Analizador de melodías</h1>
+
+    <p>Reproduce la melodía navideña cerca del micrófono.</p>
+
+    <button id="iniciar">🎤 Empezar a escuchar</button>
+    <button id="detener" disabled>Detener</button>
+
+    <h2>Notas detectadas</h2>
+    <p id="notas">Todavía no hay notas.</p>
+
+    <h2>Datos para guardar</h2>
+    <textarea id="resultado" rows="12" cols="40" readonly></textarea>
+
+    <script src="audio.js"></script>
+
+    <script>
+        const detector = new DetectorMusical();
+
+        const iniciar = document.getElementById("iniciar");
+        const detener = document.getElementById("detener");
+        const notas = document.getElementById("notas");
+        const resultado = document.getElementById("resultado");
+
+        iniciar.onclick = async () => {
+            try {
+                iniciar.disabled = true;
+
+                await detector.iniciar(secuencia => {
+                    notas.textContent = secuencia.join(" - ");
+
+                    resultado.value = JSON.stringify({
+                        nombre: "Melodía navideña",
+                        notas: secuencia
+                    }, null, 4);
+                });
+
+                detener.disabled = false;
+
+            } catch (error) {
+                alert("No se pudo activar el micrófono.");
+                iniciar.disabled = false;
+            }
+        };
+
+        detener.onclick = async () => {
+            await detector.detener();
+            iniciar.disabled = false;
+            detener.disabled = true;
+        };
+    </script>
+
+</body>
+</html>
