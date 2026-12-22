@@ -22,7 +22,7 @@ class DetectorMusical {
 
         const fuente = this.contexto.createMediaStreamSource(this.stream);
         this.analizador = this.contexto.createAnalyser();
-        this.analizador.fftSize = 4096;
+        this.analizador.fftSize = 8192;
 
         fuente.connect(this.analizador);
 
@@ -55,60 +55,48 @@ class DetectorMusical {
         }, 100);
     }
 
-    detectarNota() {
-        const datos = new Float32Array(this.analizador.fftSize);
-        this.analizador.getFloatTimeDomainData(datos);
+   detectarNota() {
+    const analizador = this.analizador;
 
-        let energia = 0;
+    const datos = new Float32Array(
+        analizador.frequencyBinCount
+    );
 
-        for (const valor of datos) {
-            energia += valor * valor;
+    analizador.getFloatFrequencyData(datos);
+
+    const frecuenciaMuestreo = this.contexto.sampleRate;
+
+    let mayorIntensidad = -Infinity;
+    let indiceMayor = -1;
+
+    for (let i = 1; i < datos.length; i++) {
+        const frecuencia =
+            i * frecuenciaMuestreo / analizador.fftSize;
+
+        if (frecuencia < 150 || frecuencia > 3000) {
+            continue;
         }
 
-        const rms = Math.sqrt(energia / datos.length);
-
-        if (rms < 0.015) return null;
-
-        const frecuenciaMuestreo = this.contexto.sampleRate;
-        const minimo = Math.floor(frecuenciaMuestreo / 1000);
-        const maximo = Math.floor(frecuenciaMuestreo / 150);
-
-        let mejorRetraso = 0;
-        let mejorCorrelacion = 0;
-
-        for (let retraso = minimo; retraso <= maximo; retraso++) {
-            let correlacion = 0;
-            let potenciaA = 0;
-            let potenciaB = 0;
-
-            for (let i = 0; i < datos.length - retraso; i++) {
-                const a = datos[i];
-                const b = datos[i + retraso];
-
-                correlacion += a * b;
-                potenciaA += a * a;
-                potenciaB += b * b;
-            }
-
-            const normalizada = correlacion /
-                Math.sqrt(potenciaA * potenciaB || 1);
-
-            if (normalizada > mejorCorrelacion) {
-                mejorCorrelacion = normalizada;
-                mejorRetraso = retraso;
-            }
+        if (datos[i] > mayorIntensidad) {
+            mayorIntensidad = datos[i];
+            indiceMayor = i;
         }
-
-        if (mejorCorrelacion < 0.9 || !mejorRetraso) {
-            return null;
-        }
-
-        const frecuencia = frecuenciaMuestreo / mejorRetraso;
-
-        return Math.round(
-            69 + 12 * Math.log2(frecuencia / 440)
-        );
     }
+
+    // Ignorar señales demasiado débiles
+    if (indiceMayor === -1 || mayorIntensidad < -80) {
+        return null;
+    }
+
+    const frecuencia =
+        indiceMayor * frecuenciaMuestreo / analizador.fftSize;
+
+    const nota = Math.round(
+        69 + 12 * Math.log2(frecuencia / 440)
+    );
+
+    return nota;
+}
 
     async detener() {
         clearInterval(this.intervalo);
