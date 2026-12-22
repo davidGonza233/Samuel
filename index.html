@@ -1,54 +1,37 @@
-<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sorpresa de Navidad</title><link rel="stylesheet" href="estilos.css"></head><body>
-<main><h1>🎁 La melodía secreta</h1><p>Abre tu tarjeta navideña cerca del micrófono para desbloquear la sorpresa.</p>
-<div class="acciones"><button id="start">🎤 Comenzar a escuchar</button><button id="stop" disabled>Detener</button></div>
-<p id="status" role="status" aria-live="polite">Preparado.</p><p id="level">Señal: 0 %</p>
-<p id="score">Coincidencia: sin datos todavía</p>
-<video id="video" src="navidad.mp4" playsinline controls hidden></video>
-<p class="aviso">La comparación se realiza en tu móvil. No enviamos audio a ningún servidor. El vídeo debe ser un archivo MP4 real.</p>
-<a href="analizador.html">Registrar una nueva melodía</a></main>
-<script src="huella.js"></script><script>
-const $=id=>document.getElementById(id);const engine=new HuellaAudio();
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Melodia navidena</title><style>
+*{box-sizing:border-box}body{margin:0;background:#103c36;color:#fff;font:16px system-ui,Arial,sans-serif}main{max-width:580px;margin:20px auto;padding:24px;border-radius:18px;background:#1b5149}button{font:inherit;border:0;border-radius:10px;background:#ffce6a;color:#153029;padding:14px;margin:8px 8px 8px 0;font-weight:bold}button:disabled{opacity:.45}button:focus-visible{outline:3px solid white}#status{padding:14px;background:#2c655b;border-radius:12px}video{width:100%;max-width:100%}a{color:#ffe0a0}
+</style></head><body><main><h1>🎄 La melodía secreta</h1><p>Reproduce la tarjeta cerca del micrófono para desbloquear el vídeo.</p><button id="start">🎤 Escuchar</button><button id="stop" disabled>Detener</button><p id="status" role="status" aria-live="polite">Preparado.</p><p id="level">Señal: 0 %</p><p id="score">Similitud experimental: sin datos</p><video id="video" src="navidad.mp4" controls playsinline hidden></video><p><a href="analizador.html">Volver al analizador</a></p></main><script src="huella.js?v=8"></script><script>
+const $=id=>document.getElementById(id),engine=new HuellaAudio();
 let reference=null,live=[],running=false,unlocked=false,hits=0,framesTotal=0;
 function status(s){$('status').textContent=s;}
-async function stop(){running=false;$('start').disabled=false;$('stop').disabled=true;await engine.detener();}
+async function stop(){running=false;$('stop').disabled=true;$('start').disabled=false;await engine.detener();}
 $('stop').addEventListener('click',()=>void stop());
-$('video').addEventListener('error',()=>status('La melodía se ha detectado, pero falta un vídeo MP4 válido.'));
+$('video').addEventListener('error',()=>{if(unlocked)status('Melodía desbloqueada, pero debes subir navidad.mp4 con contenido real.');});
 $('start').addEventListener('click',async()=>{
- if(running||unlocked)return;
- $('start').disabled=true;
- try {
-   const res=await fetch('huella.json?v=1',{cache:'no-store'});
-   if(!res.ok)throw Error('No existe huella.json en GitHub. Registra la melodía primero.');
-   reference=await res.json();
-   if(!huellaValida(reference))throw Error('El archivo huella.json no es válido.');
-   running=true;live=[];hits=0;framesTotal=0;
-   await engine.iniciar(async(frame,rms)=>{
-     if(!running||unlocked)return;
-     framesTotal++;
-     $('level').textContent='Señal: '+Math.min(100,Math.round(rms*500))+' %';
-     // La ausencia de señal invalida la ventana. Silencio nunca desbloquea.
-     live.push(frame);
-     if(live.length>MATCH_FRAMES)live.shift();
-     if(live.length<MATCH_FRAMES){status('Escuchando la melodía...');return;}
-     if(live.filter(Boolean).length < MATCH_FRAMES*0.72) {hits=0;status('Escuchando... Capta más sonido de la tarjeta.');return;}
-     // Comparacion cada 3 muestras para no consumir demasiada CPU.
-     if(framesTotal%3!==0)return;
-     const score=comparar(reference.frames,live);
-     $('score').textContent='Similitud experimental: '+(score*100).toFixed(1)+' %';
-     if(score>=THRESHOLD)hits++;else hits=0;
-     if(hits>=3){
-       unlocked=true;status('🎄 ¡Posible coincidencia! Sorpresa desbloqueada.');
-       void stop();
-       $('video').hidden=false;
-       try{await $('video').play();}catch(e){
-         status('🎄 Sorpresa desbloqueada. Si el vídeo existe, pulsa ▶ para verlo.');
-       }
-     }else{ status('Buscando coincidencia...'); }
-   });
-   $('stop').disabled=false;
-   status('Escuchando...');
+ if(running||unlocked)return;$('start').disabled=true;
+ try{
+  const res=await fetch('huella.json?v=8',{cache:'no-store'});
+  if(!res.ok)throw Error('No encuentro huella.json en GitHub.');
+  reference=await res.json();
+  if(!huellaValida(reference))throw Error('El archivo huella.json no tiene el formato esperado.');
+  running=true;live=[];hits=0;framesTotal=0;
+  await engine.iniciar(async(frame,rms)=>{
+   if(!running||unlocked)return;
+   framesTotal++;$('level').textContent='Señal: '+Math.min(100,Math.round(rms*500))+' %';
+   live.push(frame);if(live.length>MATCH_FRAMES)live.shift();
+   if(live.length<MATCH_FRAMES){status('Escuchando la melodía...');return;}
+   if(live.filter(Boolean).length<MATCH_FRAMES*0.72){hits=0;status('Escuchando... acerca un poco más la tarjeta.');return;}
+   if(framesTotal%3!==0)return;
+   const score=comparar(reference.frames,live);
+   $('score').textContent='Similitud experimental: '+(100*score).toFixed(1)+' %';
+   if(score>=THRESHOLD)hits++;else hits=0;
+   if(hits>=4){
+    unlocked=true;status('🎁 Posible coincidencia. ¡Sorpresa desbloqueada!');
+    void stop();$('video').hidden=false;
+    try{await $('video').play();}catch(e){status('🎁 Desbloqueado. Pulsa ▶ para reproducir el vídeo.');}
+   }else status('Buscando coincidencia...');
+  });
+  $('stop').disabled=false;status('Escuchando...');
  }catch(e){running=false;$('start').disabled=false;$('stop').disabled=true;await engine.detener();status('Error: '+e.message);}
 });
 </script></body></html>
