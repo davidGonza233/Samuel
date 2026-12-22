@@ -1,37 +1,102 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Melodia navidena</title><style>
-*{box-sizing:border-box}body{margin:0;background:#103c36;color:#fff;font:16px system-ui,Arial,sans-serif}main{max-width:580px;margin:20px auto;padding:24px;border-radius:18px;background:#1b5149}button{font:inherit;border:0;border-radius:10px;background:#ffce6a;color:#153029;padding:14px;margin:8px 8px 8px 0;font-weight:bold}button:disabled{opacity:.45}button:focus-visible{outline:3px solid white}#status{padding:14px;background:#2c655b;border-radius:12px}video{width:100%;max-width:100%}a{color:#ffe0a0}
-</style></head><body><main><h1>🎄 La melodía secreta</h1><p>Reproduce la tarjeta cerca del micrófono para desbloquear el vídeo.</p><button id="start">🎤 Escuchar</button><button id="stop" disabled>Detener</button><p id="status" role="status" aria-live="polite">Preparado.</p><p id="level">Señal: 0 %</p><p id="score">Similitud experimental: sin datos</p><video id="video" src="navidad.mp4" controls playsinline hidden></video><p><a href="analizador.html">Volver al analizador</a></p></main><script src="huella.js?v=8"></script><script>
-const $=id=>document.getElementById(id),engine=new HuellaAudio();
-let reference=null,live=[],running=false,unlocked=false,hits=0,framesTotal=0;
-function status(s){$('status').textContent=s;}
-async function stop(){running=false;$('stop').disabled=true;$('start').disabled=false;await engine.detener();}
-$('stop').addEventListener('click',()=>void stop());
-$('video').addEventListener('error',()=>{if(unlocked)status('Melodía desbloqueada, pero debes subir navidad.mp4 con contenido real.');});
-$('start').addEventListener('click',async()=>{
- if(running||unlocked)return;$('start').disabled=true;
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La magia de la Navidad</title>
+<style>
+:root{color-scheme:dark;--cream:#fff9ef;--muted:#d9dfd9;--warm:#f9ce74;--green:#205a4b}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:system-ui,-apple-system,'Segoe UI',sans-serif}body{background:radial-gradient(ellipse at 50% 0%,#305b50 0%,#15382f 42%,#091c1b 100%);color:var(--cream)}
+.app{min-height:100svh;display:flex;flex-direction:column;max-width:600px;margin:auto;padding:23px 22px max(28px,env(safe-area-inset-bottom));}
+.top{display:flex;justify-content:space-between;align-items:center;gap:15px}.brand{font-weight:700;letter-spacing:.09em;font-size:.83rem;color:#ffd992}.steps{display:flex;gap:7px}.dot{height:7px;width:23px;border-radius:20px;background:#647c70;transition:background .3s}.dot.current{background:var(--warm)}
+.screen{flex:1;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:18px;opacity:0;transform:translateY(20px)}.screen.active{display:flex;animation:show .45s ease both}@keyframes show{to{opacity:1;transform:translateY(0)}}
+.iconbox{font-size:clamp(65px,19vw,116px);line-height:1.1;filter:drop-shadow(0 10px 33px #0004);margin-bottom:4px}h1{font-size:clamp(2rem,8vw,3.15rem);line-height:1.12;letter-spacing:-.035em;margin:0}p{font-size:1.06rem;line-height:1.6;color:var(--muted);max-width:410px;margin:0}strong{color:#fff}
+button{font:inherit;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid #fff;outline-offset:5px}.next{border:0;background:var(--warm);color:#18352d;font-size:1.03rem;font-weight:750;padding:17px 34px;border-radius:99px;min-width:230px;margin-top:18px;box-shadow:0 9px 30px #0003}.next:active{transform:scale(.98)}.back{border:1px solid #779487;background:#ffffff0b;color:#f3f5ee;padding:11px 25px;border-radius:99px;margin-top:13px}
+.micro{width:min(53vw,226px);height:min(53vw,226px);min-width:165px;min-height:165px;border-radius:50%;display:grid;place-items:center;margin:22px auto 9px;border:5px solid #f8edcf;background:linear-gradient(150deg,#f6d89c,#ecae51);color:#194a3b;box-shadow:0 0 0 12px #fcd6851b,0 15px 55px #0007;transition:transform .15s,box-shadow .25s;font-size:min(23vw,94px)}.micro:active{transform:scale(.96)}.micro.listening{animation:breathe 1.7s ease-in-out infinite}@keyframes breathe{50%{box-shadow:0 0 0 26px #fcd6851f,0 15px 65px #c8a65755}}
+.micro[disabled]{opacity:.75;cursor:default}.state{font-weight:730;color:#ffe2a5;min-height:28px;font-size:1.05rem}.hint{min-height:58px;font-size:.94rem}.meter{width:min(80%,315px);height:7px;border-radius:10px;background:#ffffff35;overflow:hidden}.fill{height:100%;width:0;background:linear-gradient(90deg,#f5ad5b,#ffed9f);transition:width .18s}.technical{color:#b6cbbf;font-size:.83rem}.helper{border-radius:16px;border:1px solid #ffffff35;padding:13px 17px;background:#ffffff0b;max-width:390px;font-size:.95rem}#screen3{gap:12px}
+.fadeOut{animation:fade .75s ease forwards}@keyframes fade{to{opacity:0;transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.screen.active,.micro.listening,.fadeOut{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+<header class="top"><span class="brand">✦ UNA SORPRESA NAVIDEÑA</span><span class="steps" aria-label="Progreso"><i class="dot current"></i><i class="dot"></i><i class="dot"></i></span></header>
+<section class="screen active" id="screen1" aria-label="Paso uno">
+<div class="iconbox" aria-hidden="true">🤫</div>
+<h1>Un poquito de silencio...</h1>
+<p>Para descubrir la sorpresa, busca un lugar tranquilo. <strong>Evita hablar y apaga la música o la televisión.</strong></p>
+<div class="helper">✨ La magia funciona mejor cuando solo se escucha la tarjeta.</div>
+<button class="next" id="next1" type="button">Continuar →</button>
+</section>
+<section class="screen" id="screen2" aria-label="Paso dos">
+<div class="iconbox" aria-hidden="true">💌</div>
+<h1>Prepara tu tarjeta</h1>
+<p>Ten a mano tu <strong>tarjeta de Navidad musical</strong>. Cuando llegues a la siguiente pantalla, abre la tarjeta para que suene su melodía.</p>
+<div class="helper">🎶 Acerca el altavoz de la tarjeta al micrófono del móvil, sin taparlo.</div>
+<button class="next" id="next2" type="button">Ya la tengo →</button>
+<button class="back" id="back2" type="button">Volver</button>
+</section>
+<section class="screen" id="screen3" aria-label="Paso tres">
+<h1>¿Reconoces la magia?</h1>
+<p>Pulsa el micrófono y <strong>haz sonar la tarjeta</strong> cerca del móvil.</p>
+<button class="micro" id="mic" type="button" aria-label="Activar micrófono">🎙️</button>
+<div class="state" id="status" role="status" aria-live="polite">Toca el micrófono para empezar</div>
+<div class="meter" role="progressbar" aria-label="Nivel de señal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="meter"><div class="fill" id="fill"></div></div>
+<p class="hint" id="hint">Permite el acceso al micrófono cuando te lo pida el navegador.</p>
+<div class="technical" id="score" aria-live="polite"></div>
+<button class="back" id="stop" type="button" hidden>Detener escucha</button>
+<button class="back" id="back3" type="button">Volver a las instrucciones</button>
+</section>
+</main>
+<script src="huella.js?v=8"></script>
+<script>
+const $=id=>document.getElementById(id);
+let engine=null,running=false,matched=false,live=[],reference=null,hits=0,ticks=0,busy=false;
+function show(n){
+  [1,2,3].forEach(i=>{$('screen'+i).classList.toggle('active',i===n);document.querySelectorAll('.dot')[i-1].classList.toggle('current',i===n);});
+}
+function message(text){$('status').textContent=text;}
+async function stopListening(){running=false;$('mic').classList.remove('listening');$('mic').disabled=false;$('stop').hidden=true;if(engine){await engine.detener();engine=null;}}
+$('next1').addEventListener('click',()=>show(2));
+$('next2').addEventListener('click',()=>show(3));
+$('back2').addEventListener('click',()=>show(1));
+$('back3').addEventListener('click',async()=>{await stopListening();show(2);message('Toca el micrófono para empezar');});
+$('stop').addEventListener('click',async()=>{await stopListening();message('Escucha detenida. Puedes volver a empezar.');});
+$('mic').addEventListener('click',async()=>{
+ if(running||matched||busy)return;
+ busy=true;$('mic').disabled=true;message('Preparando el micrófono...');$('hint').textContent='Cargando la melodía guardada...';
  try{
+  if(typeof HuellaAudio!=='function')throw Error('No se encuentra huella.js.');
   const res=await fetch('huella.json?v=8',{cache:'no-store'});
-  if(!res.ok)throw Error('No encuentro huella.json en GitHub.');
+  if(!res.ok)throw Error('No se encuentra huella.json en GitHub.');
   reference=await res.json();
-  if(!huellaValida(reference))throw Error('El archivo huella.json no tiene el formato esperado.');
-  running=true;live=[];hits=0;framesTotal=0;
-  await engine.iniciar(async(frame,rms)=>{
-   if(!running||unlocked)return;
-   framesTotal++;$('level').textContent='Señal: '+Math.min(100,Math.round(rms*500))+' %';
+  if(!huellaValida(reference))throw Error('huella.json no tiene un formato válido.');
+  engine=new HuellaAudio();live=[];hits=0;ticks=0;running=true;
+  await engine.iniciar((frame,rms)=>{
+   if(!running||matched)return;
+   ticks++;
+   const level=Math.min(100,Math.round(rms*500));
+   $('fill').style.width=level+'%';$('meter').setAttribute('aria-valuenow',level);
    live.push(frame);if(live.length>MATCH_FRAMES)live.shift();
-   if(live.length<MATCH_FRAMES){status('Escuchando la melodía...');return;}
-   if(live.filter(Boolean).length<MATCH_FRAMES*0.72){hits=0;status('Escuchando... acerca un poco más la tarjeta.');return;}
-   if(framesTotal%3!==0)return;
-   const score=comparar(reference.frames,live);
-   $('score').textContent='Similitud experimental: '+(100*score).toFixed(1)+' %';
-   if(score>=THRESHOLD)hits++;else hits=0;
+   if(level<5){$('hint').textContent='Acerca un poco más la tarjeta al micrófono y comprueba que está sonando.';}
+   else{$('hint').textContent='Muy bien. Mantén la tarjeta cerca y deja que suene la melodía completa.';}
+   if(live.length<MATCH_FRAMES){message('Escuchando la melodía...');return;}
+   if(live.filter(Boolean).length<MATCH_FRAMES*0.72){hits=0;message('Necesito oírla un poco mejor');return;}
+   if(ticks%3!==0)return;
+   const similarity=comparar(reference.frames,live);
+   $('score').textContent='Similitud orientativa: '+(similarity*100).toFixed(0)+' %';
+   hits=similarity>=THRESHOLD?hits+1:0;
    if(hits>=4){
-    unlocked=true;status('🎁 Posible coincidencia. ¡Sorpresa desbloqueada!');
-    void stop();$('video').hidden=false;
-    try{await $('video').play();}catch(e){status('🎁 Desbloqueado. Pulsa ▶ para reproducir el vídeo.');}
-   }else status('Buscando coincidencia...');
+    matched=true;message('🎄 ¡Melodía reconocida!');$('hint').textContent='Tu sorpresa se está abriendo...';
+    sessionStorage.setItem('navidadDesbloqueada','si');
+    $('app').classList.add('fadeOut');
+    void stopListening();
+    setTimeout(()=>{window.location.href='video.html';},790);
+   }else message('Escuchando y comparando...');
   });
-  $('stop').disabled=false;status('Escuchando...');
- }catch(e){running=false;$('start').disabled=false;$('stop').disabled=true;await engine.detener();status('Error: '+e.message);}
+  if(!matched){$('mic').disabled=false;$('mic').classList.add('listening');$('stop').hidden=false;message('🎤 Micrófono activado');}
+ }catch(e){await stopListening();message('No se puede escuchar todavía');$('hint').textContent=e.message+'. Comprueba los permisos del micrófono.';}
+ finally{busy=false;}
 });
-</script></body></html>
+</script>
+</body></html>

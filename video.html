@@ -1,0 +1,14 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tu sorpresa navideña</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at top,#28594a,#081a19);color:#fffdf1;font-family:system-ui,-apple-system,Arial,sans-serif;padding:22px}main{width:min(100%,640px);text-align:center;animation:come .75s ease both}@keyframes come{from{opacity:0;transform:scale(.95)}to{opacity:1;transform:scale(1)}}h1{font-size:clamp(2rem,8vw,3.2rem);line-height:1.15}p{line-height:1.55;color:#dce7db}video{display:block;width:100%;max-height:65svh;border-radius:20px;background:#07130e;box-shadow:0 15px 50px #0008}button,a{display:inline-block;font:inherit;color:#15382c;background:#ffd47d;border:0;border-radius:999px;padding:13px 24px;margin:20px 6px;text-decoration:none;font-weight:700;cursor:pointer}a{background:transparent;border:1px solid #c9d6c8;color:white}@media(prefers-reduced-motion:reduce){main{animation:none}}</style>
+</head><body><main><h1>🎁 ¡Feliz Navidad!</h1><p>Has descubierto la melodía secreta. Esta sorpresa es para ti.</p><video id="video" src="navidad.mp4" controls playsinline preload="auto"></video><p id="info" role="status" aria-live="polite">Un momento mágico está a punto de empezar...</p><button type="button" id="play">▶ Reproducir vídeo</button><a href="index.html">Volver al inicio</a></main>
+<script>
+if(sessionStorage.getItem('navidadDesbloqueada')!=='si'){location.replace('index.html');}
+else{
+ const video=document.getElementById('video'),info=document.getElementById('info');
+ const play=async()=>{try{await video.play();info.textContent='¡Disfruta de tu sorpresa! 🎄';}
+ catch(e){info.textContent='Pulsa el botón de reproducción del vídeo para verlo.';}};
+ video.addEventListener('error',()=>{info.textContent='No se puede abrir el vídeo. Sube un archivo MP4 real llamado navidad.mp4 en GitHub.';});
+ document.getElementById('play').addEventListener('click',()=>void play());
+ void play();
+}
+</script></body></html>
