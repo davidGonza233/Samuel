@@ -1,9 +1,9 @@
 /* Prototipo de huella espectral temporal, opera localmente en el navegador. */
 const STEP_MS = 150;
 const CAPTURE_SECONDS = 10;
-const MATCH_SECONDS = 5.1;
+const MATCH_SECONDS = 3.1;
 const MATCH_FRAMES = Math.round(MATCH_SECONDS * 1000 / STEP_MS);
-const THRESHOLD = 0.60; // Similitud experimental, NO probabilidad estadistica.
+const THRESHOLD = 0.83; // Similitud experimental, NO probabilidad estadistica.
 class HuellaAudio {
   constructor() { this.ctx=null; this.stream=null; this.timer=null; this.analizador=null; }
   async iniciar(onFrame) {
